@@ -4,8 +4,7 @@ type: web
 port: 8080
 health: /healthz
 size: small
-expose:
-  host: acme-api.nalyx.dev   # copies get <app>-<company>.nalyx.dev
+expose: {}   # each app gets <app>-<company>.nalyx.dev
 # Optional: copies of this starter run without them (HVO skips the sealed
 # one when it was made for another company's namespace).
 optionalSecrets: [hvo-demo-config, hvo-demo-sealed]   # GREETING; SEALED_GREETING (Keyfold, .hvo/secrets/<env>/)
