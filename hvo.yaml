@@ -27,13 +27,13 @@ needs:
       endpoint: https://play.min.io
       secret: playground-s3
       retention: 7d
-    # The UAT copy starts with prod's data, restored from the backup above;
-    # prod is never touched.
+    # The UAT copy and this pull request's preview start with prod's data,
+    # restored from the backup above; prod is never touched.
     restore:
       destination: s3://hvo-acme-api-5c2ddad6/api
       endpoint: https://play.min.io
       secret: playground-s3
       server: api-db
-      environments: [uat]
+      environments: [uat, preview]
   redis: {}                  # REDIS_URL
   bucket: {}                 # S3_* and AWS_*
