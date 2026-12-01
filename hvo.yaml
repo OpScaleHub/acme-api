@@ -22,7 +22,7 @@ needs:
     backup:
       destination: s3://hvo-acme-api-5c2ddad6/api
       endpoint: https://play.min.io
-      secret: playground-s3-prod
+      secret: playground-s3
       retention: 7d
   redis: {}                  # REDIS_URL
   bucket: {}                 # S3_* and AWS_*
