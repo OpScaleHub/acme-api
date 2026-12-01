@@ -7,7 +7,7 @@ size: small
 expose: {}   # each app gets <app>-<company>.nalyx.dev
 # Optional: copies of this starter run without them (HVO skips the sealed
 # one when it was made for another company's namespace).
-optionalSecrets: [hvo-demo-config, hvo-demo-sealed]   # GREETING; SEALED_GREETING (Keyfold, .hvo/secrets/<env>/)
+optionalSecrets: [hvo-demo-config, hvo-demo-sealed, playground-s3]   # GREETING; SEALED_GREETING (Keyfold, .hvo/secrets/<env>/)
 observe:
   rum: true                # HVO-hosted browser bootstrap; app only loads it
   # Go has no OpenTelemetry Operator auto-instrumentation; this app exports
@@ -16,5 +16,13 @@ observe:
 needs:
   postgres:
     size: small
+    # Demo: daily backups to an S3 bucket the company owns. Here the public
+    # MinIO playground (published demo keys, wiped regularly), sealed in
+    # .hvo/secrets/prod/playground-s3-prod.yaml.
+    backup:
+      destination: s3://hvo-acme-api-5c2ddad6/api
+      endpoint: https://play.min.io
+      secret: playground-s3-prod
+      retention: 7d
   redis: {}                  # REDIS_URL
   bucket: {}                 # S3_* and AWS_*
