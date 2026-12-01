@@ -4,6 +4,9 @@ type: web
 port: 8080
 health: /healthz
 size: small
+# Each build is checked on a temporary UAT copy (uat-<host>) with a
+# restored copy of prod's data, then promoted to prod on approval.
+uat: true
 expose: {}   # each app gets <app>-<company>.nalyx.dev
 # Optional: copies of this starter run without them (HVO skips the sealed
 # one when it was made for another company's namespace).
@@ -24,5 +27,13 @@ needs:
       endpoint: https://play.min.io
       secret: playground-s3
       retention: 7d
+    # The UAT copy starts with prod's data, restored from the backup above;
+    # prod is never touched.
+    restore:
+      destination: s3://hvo-acme-api-5c2ddad6/api
+      endpoint: https://play.min.io
+      secret: playground-s3
+      server: api-db
+      environments: [uat]
   redis: {}                  # REDIS_URL
   bucket: {}                 # S3_* and AWS_*
