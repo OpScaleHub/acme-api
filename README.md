@@ -31,4 +31,21 @@ under your verified domain.
 `.hvo/secrets/<env>/`. Both are optional; reseal for your own namespace
 (`team-<company>-<team>-<env>`) to show them in your copy.
 
-Orders (`/orders`) are kept in the app's PostgreSQL; the storefront places them through this API.
+## The shop
+
+ACME's coffee shop API, on the services in `hvo.yaml`:
+
+| Endpoint | What it does |
+|---|---|
+| `GET /products` | the catalog (PostgreSQL, cached 30 s in Redis: `x-cache: hit/miss`) |
+| `POST /checkout` | `{email, items: [{productId, qty}], discountCode}`: reserves stock in a transaction, prices (codes `WELCOME10`, `COFFEE20`; 9 % tax), charges a simulated payment provider (about 4 % declines, which undo the reservation), records the order, stores a receipt in the bucket |
+| `GET /orders/{id}` | an order with its lines and timeline |
+| `GET /orders/{id}/receipt` | the receipt from the bucket |
+| `GET /customers/orders?email=` | a customer's last 20 orders |
+| `GET /stats` | revenue and orders in 24 h, orders by status, top products, low stock |
+| `GET/POST /orders` | the first demo's endpoints, kept for older storefronts |
+
+A worker in every replica moves orders paid → packed → shipped → delivered
+(`FOR UPDATE SKIP LOCKED`, so each moves once) and restocks anything under
+5. Each step is a span, so a checkout shows as one trace across the
+storefront, this API, the database, the cache and the bucket.
