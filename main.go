@@ -197,6 +197,8 @@ func newMux() *http.ServeMux {
 	mux.HandleFunc("POST /checkout", checkout)
 	mux.HandleFunc("GET /customers/orders", customerOrders)
 	mux.HandleFunc("GET /stats", stats)
+	mux.HandleFunc("GET /loyalty", loyaltyPoints)
+	mux.HandleFunc("GET /events", events)
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
@@ -242,6 +244,7 @@ func traced(ctx context.Context, name string, check func() string) string {
 func main() {
 	defer tracing(context.Background())()
 	go worker(context.Background())
+	go loyalty(context.Background())
 	log.Printf("hvo-demo %s listening on :8080", version)
 	log.Fatal(http.ListenAndServe(":8080", otelhttp.NewHandler(newMux(), "http", otelhttp.WithFilter(func(r *http.Request) bool { return r.URL.Path != "/healthz" }))))
 }

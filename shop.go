@@ -394,6 +394,7 @@ func checkout(w http.ResponseWriter, r *http.Request) {
 	}
 	forgetCatalog(ctx)
 	span.SetAttributes(attribute.Int64("order.id", id))
+	publish(ctx, orderEvent{ID: id, Status: "paid", Email: strings.ToLower(req.Email), Total: q.Total, At: at})
 
 	// 5. Receipt in the bucket (best effort: the order stands without it).
 	v := orderView{ID: id, Email: strings.ToLower(req.Email), Status: "paid", Items: lines, Subtotal: q.Subtotal,
@@ -712,6 +713,9 @@ func advance(ctx context.Context, p txStarter, from, to, note string, after time
 	if err := tx.Commit(ctx); err == nil {
 		span.SetAttributes(attribute.Int("orders", len(ids)))
 		log.Printf("%d orders %s", len(ids), to)
+		for _, id := range ids {
+			publish(ctx, orderEvent{ID: id, Status: to, At: time.Now().UTC()})
+		}
 	}
 }
 
