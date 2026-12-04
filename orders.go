@@ -32,8 +32,20 @@ func db(ctx context.Context) (*pgxpool.Pool, error) {
 		if pool, poolErr = pgxpool.New(context.Background(), url); poolErr != nil {
 			return
 		}
-		_, poolErr = pool.Exec(ctx, `create table if not exists orders (
-			id bigserial primary key, item text not null, qty int not null, at timestamptz not null default now())`)
+		// Schema and seed, once per start, in one transaction; an advisory
+		// lock keeps replicas starting together from racing.
+		tx, err := pool.Begin(ctx)
+		if err != nil {
+			poolErr = err
+			return
+		}
+		defer func() { _ = tx.Rollback(ctx) }()
+		if _, err = tx.Exec(ctx, `select pg_advisory_xact_lock(4242)`); err == nil {
+			if err = migrate(ctx, tx); err == nil {
+				err = tx.Commit(ctx)
+			}
+		}
+		poolErr = err
 	})
 	return pool, poolErr
 }

@@ -37,3 +37,6 @@ needs:
       environments: [uat, preview]
   redis: {}                  # REDIS_URL
   bucket: {}                 # S3_* and AWS_*
+  # Order events (ORDERS stream) and the loyalty consumer: the app's own
+  # account on HVO's shared NATS (NATS_URL, NATS_USER_JWT, NATS_USER_SEED).
+  queue: {}
