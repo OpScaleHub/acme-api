@@ -16,38 +16,47 @@ import (
 
 // Orders are the demo's real data: kept in the app's PostgreSQL
 // (needs.postgres), so backups and restored copies (UAT, previews) carry them.
+// The pool is made once it works: a failed attempt (the database still
+// starting, e.g. a UAT copy restoring prod's backup) is retried on the next
+// call instead of being remembered for the life of the process.
 var (
-	poolOnce sync.Once
-	pool     *pgxpool.Pool
-	poolErr  error
+	poolMu sync.Mutex
+	pool   *pgxpool.Pool
 )
 
 func db(ctx context.Context) (*pgxpool.Pool, error) {
-	poolOnce.Do(func() {
-		url := os.Getenv("DATABASE_URL")
-		if url == "" {
-			poolErr = fmt.Errorf("no DATABASE_URL")
-			return
+	poolMu.Lock()
+	defer poolMu.Unlock()
+	if pool != nil {
+		return pool, nil
+	}
+	url := os.Getenv("DATABASE_URL")
+	if url == "" {
+		return nil, fmt.Errorf("no DATABASE_URL")
+	}
+	p, err := pgxpool.New(context.Background(), url)
+	if err != nil {
+		return nil, err
+	}
+	// Schema and seed, once per start, in one transaction; an advisory
+	// lock keeps replicas starting together from racing.
+	tx, err := p.Begin(ctx)
+	if err != nil {
+		p.Close()
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err = tx.Exec(ctx, `select pg_advisory_xact_lock(4242)`); err == nil {
+		if err = migrate(ctx, tx); err == nil {
+			err = tx.Commit(ctx)
 		}
-		if pool, poolErr = pgxpool.New(context.Background(), url); poolErr != nil {
-			return
-		}
-		// Schema and seed, once per start, in one transaction; an advisory
-		// lock keeps replicas starting together from racing.
-		tx, err := pool.Begin(ctx)
-		if err != nil {
-			poolErr = err
-			return
-		}
-		defer func() { _ = tx.Rollback(ctx) }()
-		if _, err = tx.Exec(ctx, `select pg_advisory_xact_lock(4242)`); err == nil {
-			if err = migrate(ctx, tx); err == nil {
-				err = tx.Commit(ctx)
-			}
-		}
-		poolErr = err
-	})
-	return pool, poolErr
+	}
+	if err != nil {
+		p.Close()
+		return nil, err
+	}
+	pool = p
+	return pool, nil
 }
 
 var items = []string{"coffee beans", "mug", "grinder", "filter papers", "kettle"}
